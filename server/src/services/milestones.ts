@@ -999,3 +999,52 @@ export async function removeLinkedTerm(
     return { success: false, error: 'Failed to remove linked term' };
   }
 }
+
+/**
+ * Aggregate milestone stats for the admin dashboard.
+ * Computed in the database so counts stay accurate regardless of list pagination caps.
+ */
+export interface MilestoneDashboardStats {
+  total: number;
+  addedLast30Days: number;
+  byCategory: Record<string, number>;
+  earliestYear: number | null;
+  latestYear: number | null;
+  recentlyAdded: Array<{ id: string; title: string; date: string; category: string; createdAt: string }>;
+}
+
+export async function getDashboardStats(): Promise<MilestoneDashboardStats> {
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+  const [total, addedLast30Days, categoryGroups, dateRange, recent] = await Promise.all([
+    prisma.milestone.count(),
+    prisma.milestone.count({ where: { createdAt: { gte: thirtyDaysAgo } } }),
+    prisma.milestone.groupBy({ by: ['category'], _count: { _all: true } }),
+    prisma.milestone.aggregate({ _min: { date: true }, _max: { date: true } }),
+    prisma.milestone.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+      select: { id: true, title: true, date: true, category: true, createdAt: true },
+    }),
+  ]);
+
+  const byCategory: Record<string, number> = {};
+  for (const group of categoryGroups) {
+    byCategory[group.category] = group._count._all;
+  }
+
+  return {
+    total,
+    addedLast30Days,
+    byCategory,
+    earliestYear: dateRange._min.date ? dateRange._min.date.getUTCFullYear() : null,
+    latestYear: dateRange._max.date ? dateRange._max.date.getUTCFullYear() : null,
+    recentlyAdded: recent.map((m) => ({
+      id: m.id,
+      title: m.title,
+      date: m.date.toISOString(),
+      category: m.category,
+      createdAt: m.createdAt.toISOString(),
+    })),
+  };
+}

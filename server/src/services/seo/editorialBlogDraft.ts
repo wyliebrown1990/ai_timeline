@@ -449,18 +449,21 @@ function resultFromExistingRun(
 ): ProcessEditorialOpportunityResult | null {
   if (!existing || existing.status === 'processing') return null;
 
-  const publicUrl = existing.postSlug ? `${SITE_ORIGIN}/blog/${existing.postSlug}` : null;
+  const status = existing.status === 'auto_published'
+    ? 'auto_published'
+    : existing.status === 'draft_created'
+      ? 'draft_created'
+      : existing.status === 'skipped_by_gate'
+        ? 'skipped_by_gate'
+        : 'failed';
+  const publicUrl = status === 'auto_published' && existing.postSlug
+    ? `${SITE_ORIGIN}/blog/${existing.postSlug}`
+    : null;
   return {
     id: opportunity.id,
     sourceType: opportunity.sourceType,
     action: existing.action,
-    status: existing.status === 'auto_published'
-      ? 'auto_published'
-      : existing.status === 'draft_created'
-        ? 'draft_created'
-        : existing.status === 'skipped_by_gate'
-          ? 'skipped_by_gate'
-          : 'failed',
+    status,
     title: existing.postTitle ?? opportunity.title,
     reason: existing.reason ?? 'Skipped because this opportunity was already processed for this GSC week.',
     postId: existing.postId,

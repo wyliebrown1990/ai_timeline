@@ -6,6 +6,7 @@ import {
   type SeoEditorialRunStatusRecord,
 } from './editorialRunStatus';
 import {
+  canAutoPublishEditorialOpportunity,
   loadEditorialOpportunityBacklog,
   selectEditorialOpportunities,
   type DeferredEditorialOpportunity,
@@ -164,13 +165,13 @@ function toPersistedItem(decision: SeoEditorialTuesdayDecision): SeoEditorialRun
   return {
     id: decision.id,
     sourceType: decision.sourceType,
-    action: decision.action === 'draft_only'
-      ? 'draft_for_review'
-      : decision.action === 'auto_publish'
-        ? 'auto_published'
+    action: decision.status === 'auto_published'
+      ? 'auto_published'
+      : decision.status === 'draft_created'
+        ? 'draft_for_review'
         : 'skipped_by_gate',
     title: truncateForStatus(decision.title, MAX_PERSISTED_TITLE_LENGTH),
-    publicUrl: decision.publicUrl ?? null,
+    publicUrl: decision.status === 'auto_published' ? decision.publicUrl ?? null : null,
     adminUrl: decision.adminUrl ?? null,
     sourceUrl: decision.sourceUrl ?? buildSourceUrl(decision.sourceType),
     reason: truncateForStatus(decision.reason, MAX_PERSISTED_REASON_LENGTH),
@@ -196,6 +197,7 @@ async function processSelectedSequentially(input: {
   weekStart: string;
   force: boolean;
   maxCreatedPosts: number;
+  maxAutoPublish: number;
   minPublished: number;
 }): Promise<SeoEditorialTuesdayDecision[]> {
   const decisions: SeoEditorialTuesdayDecision[] = [];
@@ -203,7 +205,15 @@ async function processSelectedSequentially(input: {
   let publishedCount = 0;
 
   for (const opportunity of input.opportunities) {
-    const result = await processEditorialOpportunity(opportunity, {
+    const effectiveOpportunity: EditorialOpportunity = (
+      publishedCount < input.minPublished
+      && publishedCount < input.maxAutoPublish
+      && opportunity.action === 'draft_only'
+      && canAutoPublishEditorialOpportunity(opportunity)
+    )
+      ? { ...opportunity, action: 'auto_publish' }
+      : opportunity;
+    const result = await processEditorialOpportunity(effectiveOpportunity, {
       weekStart: input.weekStart,
       force: input.force,
     });
@@ -336,6 +346,7 @@ export async function runSeoEditorialTuesday(
           weekStart,
           force: options.force ?? false,
           maxCreatedPosts: maxPosts,
+          maxAutoPublish,
           minPublished: DEFAULT_MIN_PUBLISHED,
         });
     const deferred = selection.deferred.map(deferredDecision);

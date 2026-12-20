@@ -30,7 +30,6 @@ interface SetupOptions {
   ssmParam: string;
   storeSsm: boolean;
   verifyIngest: boolean;
-  runDigest: boolean;
   functionName: string;
 }
 
@@ -67,6 +66,9 @@ function parsePort(value: string | undefined): number {
 }
 
 function parseArgs(argv: string[]): SetupOptions {
+  if (hasFlag(argv, '--run-digest')) {
+    throw new Error('SEO Weekly Digest has been retired; --run-digest is no longer supported.');
+  }
   const clientSecretPath = getArgValue(argv, '--client-secret');
   if (!clientSecretPath) {
     throw new Error('Missing required --client-secret /path/to/client_secret.json');
@@ -80,7 +82,6 @@ function parseArgs(argv: string[]): SetupOptions {
     ssmParam: getArgValue(argv, '--ssm-param') ?? DEFAULT_SSM_PARAM,
     storeSsm: hasFlag(argv, '--store-ssm'),
     verifyIngest: hasFlag(argv, '--verify-ingest'),
-    runDigest: hasFlag(argv, '--run-digest'),
     functionName: getArgValue(argv, '--function-name') ?? DEFAULT_INGESTION_FUNCTION,
   };
 }
@@ -201,15 +202,13 @@ async function storeCredentialsInSsm(
 }
 
 async function invokeLambdaAction(
-  action: 'gscWeeklyIngest' | 'seoWeeklyDigest',
+  action: 'gscWeeklyIngest',
   options: SetupOptions
 ): Promise<unknown> {
   const client = new LambdaClient({ region: options.awsRegion });
   const command = new InvokeCommand({
     FunctionName: options.functionName,
-    Payload: Buffer.from(JSON.stringify(action === 'seoWeeklyDigest'
-      ? { action, force: true, runEditorial: false }
-      : { action })),
+    Payload: Buffer.from(JSON.stringify({ action })),
   });
   const response = await client.send(command);
   const payloadText = Buffer.from(response.Payload ?? new Uint8Array()).toString('utf8');
@@ -295,11 +294,6 @@ async function main() {
     printLine('[GSC_OAUTH_SETUP] GSC ingest verification succeeded.');
   }
 
-  if (options.runDigest) {
-    printLine('[GSC_OAUTH_SETUP] Running forced seoWeeklyDigest Lambda action without Tuesday editorial...');
-    await invokeLambdaAction('seoWeeklyDigest', options);
-    printLine('[GSC_OAUTH_SETUP] SEO digest verification succeeded.');
-  }
 }
 
 main().catch((error) => {

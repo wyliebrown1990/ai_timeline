@@ -244,7 +244,7 @@ export function classifyGscRunFailure(error: unknown): Pick<
       requiresOperatorAction: true,
       remediation: {
         summary:
-          'Google rejected the stored Search Console refresh token. Re-run the OAuth rotation helper from the repo root, complete browser consent, then let the helper verify both gscWeeklyIngest and a forced seoWeeklyDigest.',
+          'Google rejected the stored Search Console refresh token. Re-run the OAuth rotation helper from the repo root, complete browser consent, then let the helper verify gscWeeklyIngest.',
         command: GSC_OAUTH_ROTATE_COMMAND,
         docsPath: GSC_RUNBOOK_PATH,
       },

@@ -172,6 +172,14 @@ function keywordCanAutoPublish(row: KeywordOpportunityRecord): boolean {
   return row.sourceType !== 'editorial_seed' && row.overallScore >= MIN_KEYWORD_AUTO_PUBLISH_SCORE;
 }
 
+export function canAutoPublishEditorialOpportunity(opportunity: EditorialOpportunity): boolean {
+  if (opportunity.sourceType === 'proposal') {
+    return proposalCanAutoPublish(opportunity.source as SeoProposalRecord);
+  }
+
+  return keywordCanAutoPublish(opportunity.source as KeywordOpportunityRecord);
+}
+
 export function isWeeklyFallbackKeyword(row: Pick<KeywordOpportunityRecord, 'id'>): boolean {
   return row.id.startsWith(WEEKLY_FALLBACK_ID_PREFIX);
 }

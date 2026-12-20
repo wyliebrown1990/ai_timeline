@@ -6,6 +6,10 @@ const EDITORIAL_LAST_RUN_PARAM =
 const EDITORIAL_PAUSED_PARAM =
   process.env.SEO_EDITORIAL_PAUSED_PARAM ?? '/ai-timeline/prod/seo-editorial-paused';
 const CACHE_TTL_MS = 60_000;
+const STANDARD_SSM_VALUE_LIMIT_BYTES = 4096;
+const TARGET_SSM_VALUE_LIMIT_BYTES = 3800;
+const COMPACT_TITLE_LENGTH = 80;
+const COMPACT_REASON_LENGTH = 120;
 
 export type SeoEditorialRunStatusValue =
   | 'success'
@@ -126,6 +130,60 @@ function parseRunStatus(rawValue: string | undefined): SeoEditorialRunStatusReco
   }
 }
 
+function byteLength(value: string): number {
+  return Buffer.byteLength(value, 'utf8');
+}
+
+function truncate(value: string, maxLength: number): string {
+  if (value.length <= maxLength) {
+    return value;
+  }
+
+  return `${value.slice(0, Math.max(0, maxLength - 1))}…`;
+}
+
+function serializeRunStatusWithinLimit(
+  nextStatus: SeoEditorialRunStatusRecord,
+): { status: SeoEditorialRunStatusRecord; value: string } {
+  let status = nextStatus;
+  let value = JSON.stringify(status);
+
+  if (byteLength(value) <= TARGET_SSM_VALUE_LIMIT_BYTES) {
+    return { status, value };
+  }
+
+  status = {
+    ...status,
+    items: status.items.map((item) => ({
+      ...item,
+      title: truncate(item.title, COMPACT_TITLE_LENGTH),
+      reason: truncate(item.reason, COMPACT_REASON_LENGTH),
+    })),
+  };
+  value = JSON.stringify(status);
+
+  while (byteLength(value) > TARGET_SSM_VALUE_LIMIT_BYTES && status.items.length > 1) {
+    status = {
+      ...status,
+      items: status.items.slice(0, -1),
+    };
+    value = JSON.stringify(status);
+  }
+
+  if (byteLength(value) <= STANDARD_SSM_VALUE_LIMIT_BYTES) {
+    return { status, value };
+  }
+
+  status = {
+    ...status,
+    items: [],
+    errorMessage: status.errorMessage ? truncate(status.errorMessage, 500) : null,
+  };
+  value = JSON.stringify(status);
+
+  return { status, value };
+}
+
 export async function isEditorialPaused(now: number = Date.now()): Promise<boolean> {
   if (pausedCache && pausedCache.expiresAt > now) {
     return pausedCache.value;
@@ -190,19 +248,21 @@ export async function setLatestEditorialRunStatus(
   nextStatus: SeoEditorialRunStatusRecord,
   now: number = Date.now(),
 ): Promise<SeoEditorialRunStatusRecord> {
+  const serialized = serializeRunStatusWithinLimit(nextStatus);
+
   await getSsmClient().send(new PutParameterCommand({
     Name: EDITORIAL_LAST_RUN_PARAM,
     Type: 'String',
     Overwrite: true,
-    Value: JSON.stringify(nextStatus),
+    Value: serialized.value,
   }));
 
   runStatusCache = {
-    value: nextStatus,
+    value: serialized.status,
     expiresAt: now + CACHE_TTL_MS,
   };
 
-  return nextStatus;
+  return serialized.status;
 }
 
 export function resetEditorialRunStatusCacheForTests() {

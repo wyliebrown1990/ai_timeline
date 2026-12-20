@@ -356,6 +356,23 @@ export async function filterMilestones(
 }
 
 /**
+ * GET /api/milestones/stats (Admin only)
+ * Aggregate counts for the admin dashboard, computed in the database
+ */
+export async function getDashboardStats(
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const stats = await milestonesService.getDashboardStats();
+    res.json({ data: stats });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
  * GET /api/milestones/tags
  * Get all unique tags with their counts
  */
