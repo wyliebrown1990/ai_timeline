@@ -25,6 +25,9 @@ router.get('/filter', milestonesController.filterMilestones);
 // GET /api/milestones/tags - Get all unique tags
 router.get('/tags', milestonesController.getTags);
 
+// GET /api/milestones/stats - Aggregate dashboard stats (Admin only)
+router.get('/stats', requireAdmin, milestonesController.getDashboardStats);
+
 // GET /api/milestones/export - Export milestones as JSON or CSV (Sprint TD-4)
 router.get('/export', milestonesController.exportMilestones);
 

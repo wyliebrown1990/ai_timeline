@@ -380,75 +380,6 @@ Resources:
       SourceArn: !GetAtt QuizAvailabilityScheduleRule.Arn
 
   # ============================================
-  # Weekly Google Search Console Ingest
-  # ============================================
-  GscWeeklyIngestRule:
-    Type: AWS::Events::Rule
-    Properties:
-      Name: !Sub ai-timeline-gsc-schedule-${Environment}
-      Description: Triggers weekly Google Search Console ingest after PT midnight so the latest finalized day is available
-      ScheduleExpression: "cron(15 8 ? * MON *)"
-      State: ENABLED
-      Targets:
-        - Id: GscWeeklyIngestLambdaTarget
-          Arn: !GetAtt IngestionFunction.Arn
-          Input: '{"action":"gscWeeklyIngest"}'
-
-  GscWeeklyIngestPermission:
-    Type: AWS::Lambda::Permission
-    Properties:
-      FunctionName: !Ref IngestionFunction
-      Action: lambda:InvokeFunction
-      Principal: events.amazonaws.com
-      SourceArn: !GetAtt GscWeeklyIngestRule.Arn
-
-  # ============================================
-  # Weekly SEO Digest
-  # ============================================
-  SeoWeeklyDigestRule:
-    Type: AWS::Events::Rule
-    Properties:
-      Name: !Sub ai-timeline-seo-digest-schedule-${Environment}
-      Description: Triggers weekly SEO digest after Google Search Console ingest
-      ScheduleExpression: "cron(15 13 ? * MON *)"
-      State: ENABLED
-      Targets:
-        - Id: SeoWeeklyDigestLambdaTarget
-          Arn: !GetAtt IngestionFunction.Arn
-          Input: '{"action":"seoWeeklyDigest","runEditorial":false}'
-
-  SeoWeeklyDigestPermission:
-    Type: AWS::Lambda::Permission
-    Properties:
-      FunctionName: !Ref IngestionFunction
-      Action: lambda:InvokeFunction
-      Principal: events.amazonaws.com
-      SourceArn: !GetAtt SeoWeeklyDigestRule.Arn
-
-  # ============================================
-  # Tuesday SEO Editorial Autopilot
-  # ============================================
-  SeoTuesdayEditorialRule:
-    Type: AWS::Events::Rule
-    Properties:
-      Name: !Sub ai-timeline-seo-editorial-tuesday-${Environment}
-      Description: Triggers Tuesday SEO editorial autopilot after Monday review window
-      ScheduleExpression: "cron(0 15 ? * TUE *)"
-      State: ENABLED
-      Targets:
-        - Id: SeoTuesdayEditorialLambdaTarget
-          Arn: !GetAtt IngestionFunction.Arn
-          Input: '{"action":"seoEditorialTuesday","maxPosts":3,"maxAutoPublish":3}'
-
-  SeoTuesdayEditorialPermission:
-    Type: AWS::Lambda::Permission
-    Properties:
-      FunctionName: !Ref IngestionFunction
-      Action: lambda:InvokeFunction
-      Principal: events.amazonaws.com
-      SourceArn: !GetAtt SeoTuesdayEditorialRule.Arn
-
-  # ============================================
   # Alerting - SNS Topic + CloudWatch Alarms
   # ============================================
   AlertsTopic:
@@ -486,33 +417,6 @@ Resources:
       Dimensions:
         - Name: FunctionName
           Value: !Ref IngestionFunction
-      Statistic: Sum
-      Period: 3600
-      EvaluationPeriods: 1
-      Threshold: 1
-      ComparisonOperator: GreaterThanOrEqualToThreshold
-      TreatMissingData: notBreaching
-      AlarmActions:
-        - !Ref AlertsTopic
-
-  GscOperatorActionMetricFilter:
-    Type: AWS::Logs::MetricFilter
-    Properties:
-      LogGroupName: !Ref IngestionFunctionLogGroup
-      FilterPattern: '"Weekly ingest requires operator action"'
-      MetricTransformations:
-        - MetricName: GscOperatorActionFailures
-          MetricNamespace: !Sub AITimeline/${Environment}
-          MetricValue: '1'
-          DefaultValue: 0
-
-  GscOperatorActionAlarm:
-    Type: AWS::CloudWatch::Alarm
-    Properties:
-      AlarmName: !Sub ai-timeline-gsc-operator-action-${Environment}
-      AlarmDescription: Weekly GSC ingest needs operator action - check SEO Insights or rerun the OAuth helper
-      Namespace: !Sub AITimeline/${Environment}
-      MetricName: GscOperatorActionFailures
       Statistic: Sum
       Period: 3600
       EvaluationPeriods: 1
@@ -568,37 +472,6 @@ Resources:
       AlarmDescription: Friday quiz self-healing failed - check the ingestion Lambda logs
       Namespace: !Sub AITimeline/${Environment}
       MetricName: QuizAvailabilityFailures
-      Statistic: Sum
-      Period: 3600
-      EvaluationPeriods: 1
-      Threshold: 1
-      ComparisonOperator: GreaterThanOrEqualToThreshold
-      TreatMissingData: notBreaching
-      AlarmActions:
-        - !Ref AlertsTopic
-
-  # Alarm: Tuesday SEO editorial autopilot ran but published nothing.
-  # Matches the greppable marker emitted by editorialAutopilotRunner when an active
-  # (non-paused, non-dry) run publishes 0 posts, so a silent zero-publish week (quality
-  # gate, dedupe, or an idempotency regression) surfaces instead of going unnoticed.
-  SeoEditorialZeroPublishMetricFilter:
-    Type: AWS::Logs::MetricFilter
-    Properties:
-      LogGroupName: !Ref IngestionFunctionLogGroup
-      FilterPattern: '"OPERATOR ACTION: active run for week"'
-      MetricTransformations:
-        - MetricName: SeoEditorialZeroPublish
-          MetricNamespace: !Sub AITimeline/${Environment}
-          MetricValue: '1'
-          DefaultValue: 0
-
-  SeoEditorialZeroPublishAlarm:
-    Type: AWS::CloudWatch::Alarm
-    Properties:
-      AlarmName: !Sub ai-timeline-seo-editorial-zero-publish-${Environment}
-      AlarmDescription: Tuesday SEO editorial autopilot ran but published 0 posts - check /admin/seo-insights (quality gate, dedupe, or a publishing regression)
-      Namespace: !Sub AITimeline/${Environment}
-      MetricName: SeoEditorialZeroPublish
       Statistic: Sum
       Period: 3600
       EvaluationPeriods: 1

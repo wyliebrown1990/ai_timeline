@@ -1,17 +1,24 @@
 import { useEffect, useState, useCallback } from 'react';
 import { BarChart3, ClipboardCheck, Clock, Newspaper, Plus, Rss, TrendingUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useAdminMilestones } from '../../hooks/useAdminMilestones';
 import { MilestoneCategory } from '../../types/milestone';
 import { categoryLabels } from '../../utils/timelineUtils';
-import { reviewApi, sourcesApi, type QueueCounts, type NewsSource } from '../../services/api';
+import {
+  milestonesApi,
+  reviewApi,
+  sourcesApi,
+  type MilestoneDashboardStats,
+  type QueueCounts,
+  type NewsSource,
+} from '../../services/api';
 import { IngestionMonitoringPanel } from '../../components/admin/IngestionMonitoringPanel';
 
 /**
  * Admin dashboard with overview statistics and quick actions
  */
 export function AdminDashboard() {
-  const { milestones, isLoading } = useAdminMilestones();
+  const [milestoneStats, setMilestoneStats] = useState<MilestoneDashboardStats | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [reviewCounts, setReviewCounts] = useState<QueueCounts | null>(null);
   const [sources, setSources] = useState<NewsSource[]>([]);
 
@@ -33,33 +40,32 @@ export function AdminDashboard() {
     }
   }, []);
 
+  const loadMilestoneStats = useCallback(async () => {
+    try {
+      const response = await milestonesApi.getDashboardStats();
+      setMilestoneStats(response.data);
+    } catch (error) {
+      console.error('Failed to load milestone stats:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
+    loadMilestoneStats();
     loadReviewCounts();
     loadSources();
-  }, [loadReviewCounts, loadSources]);
+  }, [loadMilestoneStats, loadReviewCounts, loadSources]);
 
-  // Calculate statistics
-  const stats = {
-    total: milestones.length,
-    byCategory: Object.values(MilestoneCategory).reduce(
-      (acc, cat) => {
-        acc[cat] = milestones.filter((m) => m.category === cat).length;
-        return acc;
-      },
-      {} as Record<MilestoneCategory, number>
-    ),
-    recentCount: milestones.filter((m) => {
-      const date = new Date(m.date);
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-      return date >= thirtyDaysAgo;
-    }).length,
+  // Stats are aggregated server-side so they are not limited by list pagination caps
+  const total = milestoneStats?.total ?? 0;
+  const byCategory: Record<string, number> = {
+    ...Object.fromEntries(Object.values(MilestoneCategory).map((cat) => [cat, 0])),
+    ...(milestoneStats?.byCategory ?? {}),
   };
-
-  // Get most recent milestones
-  const recentMilestones = [...milestones]
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    .slice(0, 5);
+  const categoriesInUse = Object.values(byCategory).filter((count) => count > 0).length;
+  const recentMilestones = milestoneStats?.recentlyAdded ?? [];
+  const showStat = !isLoading && milestoneStats !== null;
 
   return (
     <div data-testid="admin-dashboard" className="space-y-6">
@@ -92,7 +98,7 @@ export function AdminDashboard() {
             <div>
               <p className="text-sm font-medium text-gray-500">Total Milestones</p>
               <p className="text-2xl font-bold text-gray-900">
-                {isLoading ? '—' : stats.total}
+                {showStat ? total : '—'}
               </p>
             </div>
           </div>
@@ -107,7 +113,7 @@ export function AdminDashboard() {
             <div>
               <p className="text-sm font-medium text-gray-500">Added (30 days)</p>
               <p className="text-2xl font-bold text-gray-900">
-                {isLoading ? '—' : stats.recentCount}
+                {showStat ? milestoneStats.addedLast30Days : '—'}
               </p>
             </div>
           </div>
@@ -122,7 +128,7 @@ export function AdminDashboard() {
             <div>
               <p className="text-sm font-medium text-gray-500">Categories</p>
               <p className="text-2xl font-bold text-gray-900">
-                {Object.values(MilestoneCategory).length}
+                {showStat ? categoriesInUse : '—'}
               </p>
             </div>
           </div>
@@ -137,9 +143,9 @@ export function AdminDashboard() {
             <div>
               <p className="text-sm font-medium text-gray-500">Time Span</p>
               <p className="text-2xl font-bold text-gray-900">
-                {isLoading || milestones.length === 0
-                  ? '—'
-                  : `${Math.min(...milestones.map((m) => new Date(m.date).getFullYear()))} - ${Math.max(...milestones.map((m) => new Date(m.date).getFullYear()))}`}
+                {showStat && milestoneStats.earliestYear !== null && milestoneStats.latestYear !== null
+                  ? `${milestoneStats.earliestYear} - ${milestoneStats.latestYear}`
+                  : '—'}
               </p>
             </div>
           </div>
@@ -217,13 +223,13 @@ export function AdminDashboard() {
             Milestones by Category
           </h2>
           <div className="space-y-3">
-            {Object.entries(stats.byCategory).map(([category, count]) => {
-              const percentage = stats.total > 0 ? (count / stats.total) * 100 : 0;
+            {Object.entries(byCategory).map(([category, count]) => {
+              const percentage = total > 0 ? (count / total) * 100 : 0;
               return (
                 <div key={category}>
                   <div className="flex items-center justify-between text-sm mb-1">
                     <span className="text-gray-600">
-                      {categoryLabels[category as MilestoneCategory]}
+                      {categoryLabels[category as MilestoneCategory] ?? category}
                     </span>
                     <span className="font-medium text-gray-900">{count}</span>
                   </div>
@@ -274,7 +280,7 @@ export function AdminDashboard() {
                     </p>
                     <p className="text-sm text-gray-500">
                       {new Date(milestone.date).toLocaleDateString()} •{' '}
-                      {categoryLabels[milestone.category as MilestoneCategory]}
+                      {categoryLabels[milestone.category as MilestoneCategory] ?? milestone.category}
                     </p>
                   </Link>
                 </li>

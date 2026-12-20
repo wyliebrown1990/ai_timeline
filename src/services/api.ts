@@ -172,6 +172,16 @@ export interface MilestoneContributor {
  * Provides methods for all CRUD operations on milestones
  * Always uses dynamic API to ensure newly approved milestones appear immediately
  */
+/** Aggregate milestone stats returned by GET /api/milestones/stats */
+export interface MilestoneDashboardStats {
+  total: number;
+  addedLast30Days: number;
+  byCategory: Record<string, number>;
+  earliestYear: number | null;
+  latestYear: number | null;
+  recentlyAdded: Array<{ id: string; title: string; date: string; category: string; createdAt: string }>;
+}
+
 export const milestonesApi = {
   /**
    * Get all milestones with pagination
@@ -301,6 +311,15 @@ export const milestonesApi = {
    * Get all unique tags with counts
    * Uses database API for real-time tag data
    */
+  /**
+   * Get aggregate milestone stats for the admin dashboard (requires authentication)
+   */
+  async getDashboardStats(): Promise<{ data: MilestoneDashboardStats }> {
+    return fetchJson<{ data: MilestoneDashboardStats }>(`${API_BASE}/milestones/stats`, {
+      headers: getAuthHeaders(),
+    });
+  },
+
   async getTags(): Promise<{ data: { tag: string; count: number }[] }> {
     return fetchJson<{ data: { tag: string; count: number }[] }>(`${API_BASE}/milestones/tags`);
   },

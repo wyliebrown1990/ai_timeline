@@ -228,3 +228,28 @@ Sixth AIBlogDraft post, topic-mode, approved with a single `y` and shipped witho
 - **Single-pass approval on a cross-era historical explainer suggests the atlas voice is strongest when it interprets history through a reusable systems lens.**
 - **Live URL**: `https://letaiexplainai.com/blog/ai-history-milestones`
 - **PublishedAt**: `2026-05-03T20:06:40.882Z`
+
+## 2026-12-16 — `ai-encryption-research-pause`, `open-weight-vs-closed-ai-models`, `ai-poincare-conjecture-disproof`
+
+Research-mode batch of three, published together on Wylie's instruction "publish all 3" with no copy edits. Angles came from the public `/api/feed` past-7-days scan (the admin-articles fetch was blocked by the local security hook; the public feed was sufficient). Wylie's one explicit requirement: every referenced entity must hover and link to the correct page.
+
+### Diction
+- **"The bottleneck moved from X to Y" closer reused across all three posts.** It is now a house phrase (also used in `ai-history-milestones`). Fine for a batch, but rotate it in future so it doesn't become a tic.
+- **Lead with the misreading, then correct it.** All three openings named the common misinterpretation (encryption "broken", open models "cheaper copies", AI "beat mathematicians") before stating the real story. Works well for news-hooked research-mode posts.
+
+### Structure
+- **5 H2s, ~800–900 words, "The atlas's read" close** held for all three. Historical parallel section (1970s NSA/crypto review; Turing 1936) gives research-mode posts the atlas's distinctive angle versus news SERPs.
+
+### Do
+- **Fact-check the feed's framing against live coverage before drafting.** Feed/milestone summaries overstated two claims: encryption was not broken (precautionary pause), and OpenAI's result is the *smooth 4D* Poincaré conjecture, unverified (Perelman's 3D proof stands). The milestone description also claimed "for over a century", which is not supportable.
+- **Only link glossary terms that have a real `slug`.** Hover cards (`EntityPreviewLink`) and `/glossary/:slug` resolve via `/api/glossary/slug/:slug`; ~94% of glossary terms have `slug: null`, and `[[glossary:<cuid>|…]]` renders a link with no hover and a broken page. Filter the inventory with `jq '.data[]|select(.slug!=null)'`. Person, organization, and milestone (`/api/events/:id`) links all hover.
+- **Verify every shortcode against the hover endpoints** (`/api/persons/:slug`, `/api/organizations/:slug`, `/api/glossary/slug/:slug`, `/api/events/:id`) before publishing, then hover-test live.
+- **Publish via the API, not the admin editor**: `BlogEditorPage` saves `subjectIds: []` and `relations: []`, which would drop FromTheBlog injection.
+
+### Don't
+- **Don't link `/news/:id` expecting a hover** — news events, `/blog/` cross-links, and external links render as plain anchors (parseEntityHref supports only people/organizations/glossary/events/subjects).
+- **Don't assume an org page exists** for Microsoft, Mistral, DeepMind, Moonshot (only 12 orgs as of this run). Mistral has a slugged glossary entry instead.
+
+### Other
+- **Live URLs**: `https://letaiexplainai.com/blog/ai-encryption-research-pause`, `https://letaiexplainai.com/blog/open-weight-vs-closed-ai-models`, `https://letaiexplainai.com/blog/ai-poincare-conjecture-disproof`
+- **PublishedAt**: `2026-12-16T11:57Z`

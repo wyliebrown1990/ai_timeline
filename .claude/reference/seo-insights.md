@@ -2,6 +2,15 @@
 
 Use this file as the canonical reference for LAEA's SEO automation stack. Keep top-level `AGENTS.md` and `CLAUDE.md` short; link here instead of restating the same operational details.
 
+All SEO automation was retired on 2026-09-28: Weekly Digest, GSC collection,
+and Tuesday automatic blog publishing. Their schedules, invocation permissions,
+dedicated alarms and metric filters, stored credentials, and local launchers
+were removed. The implementation described below is historical; do not reinstall
+or invoke it, rotate its credentials, or follow the historical SSM inventory as
+setup instructions. Historical admin records remain available. The public site
+and manual blog publishing were not removed. See
+`.claude/reference/seo-weekly-digest-retirement.md` for the retirement record.
+
 ## What it is
 
 The SEO Insights system is LAEA's operator-facing SEO workflow. It combines:
@@ -31,7 +40,7 @@ The SEO Insights system is LAEA's operator-facing SEO workflow. It combines:
 - `server/src/routes/seoAdmin.ts` — admin route wiring
 - `src/pages/admin/Seo*.tsx` — admin SEO surfaces
 
-## Weekly operating loop
+## Historical Weekly Operating Loop
 
 1. GSC ingest runs on AWS EventBridge every Monday at `06:00 UTC`.
 2. The primary weekly digest scheduler is AWS EventBridge `SeoWeeklyDigestRule`, which invokes the existing `IngestionFunction` with `{"action":"seoWeeklyDigest","runEditorial":false}` every Monday at `13:15 UTC`.
@@ -44,11 +53,8 @@ The SEO Insights system is LAEA's operator-facing SEO workflow. It combines:
 6. Weekly GSC ingest writes its own run record to `/ai-timeline/<env>/gsc-last-run`, including auth vs config vs network classification plus the operator remediation command when human action is required.
 7. Tuesday editorial publishing is news-led: recent high-fit ingested articles are selected before discovery keywords and GSC/proposal backlog so the site keeps building search presence even when GSC has little data.
 
-Fallbacks:
-
-- Local manual dry-run: `node scripts/seo-weekly-digest-runner.mjs --dry-run` invokes the deployed ingestion Lambda
-- Local `launchd` fallback: `scripts/install-seo-weekly-digest-launchd.sh`
-- Codex Desktop automation remains optional/manual; it is not the source of truth for weekly scheduling.
+The local manual wrapper, launchd installer, and Codex digest automation have
+been removed. There is no active digest scheduler or supported fallback.
 
 Reference:
 
